@@ -1,0 +1,8 @@
+#!/bin/zsh
+# Starts lib/elements.swift, which reads the names of buttons and presses them. Compiles it first if it's new or changed.
+#   elements --prepare        only compile it        |  the other commands: see lib/elements.swift
+emulate -R zsh
+LIB_HERE=${0:A:h}; source "$LIB_HERE/compiled.zsh" || exit 1
+compiled elements || { print -r -- '{"error":"'$WHY'"}'; exit 1; }
+[[ $1 == --prepare ]] && exit 0
+exec "$PROGRAM" "$@"

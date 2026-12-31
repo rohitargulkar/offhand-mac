@@ -1,0 +1,35 @@
+#!/bin/sh
+# Stand-in AI for check.sh. It says two things per task, then finishes. It talks like Claude's CLI, or
+# like Codex when it is started the way Codex is. "until stopped" and "fail" in a task do what they say, and
+# "long" gets the long answer in $LONG_ANSWER (a JSON string) as its last words.
+case $1 in
+  auth) echo '{"loggedIn":true,"orgName":"stand-in (test)"}'; exit 0 ;;
+  login) echo 'Logged in using a stand-in (test)'; exit 0 ;;
+esac
+stream=""; case " $* " in *" --input-format stream-json "*) stream=1 ;; esac
+if [ -n "$stream" ]; then                                   # Claude's CLI gets the task as a line of JSON, and its input stays open
+  IFS= read -r line || exit 0                               # started early, and not needed
+  task=$(printf '%s' "$line" | plutil -extract message.content raw -o - -)
+else task=$(cat); fi                                        # the task comes on standard input,
+[ -n "$task" ] || { for task; do :; done; [ "$1" = -p ] && [ "${2#--}" = "$2" ] && task=$2; }   # or from an older launcher as the last argument
+printf '%s\n' "$task" >> "$TEST_TASKS"
+n=$(($(wc -l < "$TEST_TASKS")))
+if [ "$1" = exec ]; then
+  hello='{"type":"thread.started","thread_id":"test"}'
+  bye='{"type":"turn.completed"}'
+  words() { printf '{"type":"item.completed","item":{"type":"agent_message","text":"%s"}}\n' "$1"; }
+else
+  hello='{"type":"system","subtype":"init","session_id":"test","model":"stand-in","mcp_servers":[{"name":"mac","status":"connected"}]}'
+  bye='{"type":"result","subtype":"success","is_error":false,"result":"Done."}'
+  words() { printf '{"type":"assistant","message":{"content":[{"type":"text","text":"%s"}]}}\n' "$1"; }
+fi
+printf '%s\n' "$hello"; [ -z "$stream" ] || echo '{"type":"user","isReplay":true,"message":{"role":"user","content":""}}'; sleep 1
+words "First words of task $n."; sleep 0.5
+case $task in *"until stopped"*) exec sleep 20 ;; *fail*) exit 3 ;; esac
+case $task in
+  *long*) printf '{"type":"assistant","message":{"content":[{"type":"text","text":%s}]}}\n' "$(cat "$LONG_ANSWER")" ;;
+  *) words "Last words of task $n." ;;
+esac
+sleep 0.3
+printf '%s\n' "$bye"
+[ -z "$stream" ] || cat > /dev/null                         # like the real one: it only ends when its input does

@@ -1,0 +1,7 @@
+#!/bin/zsh
+# Starts lib/voice.swift, which says answers aloud. Compiles it first if it's new or changed.
+#   voice --prepare        only compile it        |  voice [NAME]    see lib/voice.swift
+emulate -R zsh
+LIB_HERE=${0:A:h}; source "$LIB_HERE/compiled.zsh" || exit 1
+[[ $1 == --prepare ]] || { compiled_already voice || exit 1; exec "$PROGRAM" "$@"; }
+compiled voice || { print -r -- "$WHY"; exit 1; }

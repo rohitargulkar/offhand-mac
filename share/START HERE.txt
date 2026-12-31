@@ -1,0 +1,70 @@
+OFFHAND
+
+You say or type what you want, and an AI does it on your Mac, with your mouse and keyboard.
+"Open Notes and make a shopping list." "Search YouTube for jazz and play the first one."
+
+
+WHAT YOU NEED
+
+- A Mac with macOS 26 or newer. On macOS 15 everything works except hands-free listening.
+  (So far it has only been tried on macOS 27, on a Mac with an Apple chip.)
+- One of these two, with your own account:
+    Claude Code, signed in with a paid Claude plan (Pro, Max, Team ...)
+        https://code.claude.com/docs/en/setup
+    the ChatGPT app, signed in
+        https://chatgpt.com/download
+- About 10 minutes, and about 1.5 GB of space if Apple's Command Line Tools aren't on your Mac yet.
+  The installer gets them from Apple.
+- You speak English to it. Shortcuts assume a US keyboard.
+
+
+INSTALL IT
+
+1. Open the app Terminal.
+2. Type   zsh   and a space. Then drag the file install.sh from this folder into the Terminal window.
+3. Press Return, and answer the questions.
+
+If you want to know what it does first: install.sh is a text file, and you can read it.
+
+
+USE IT
+
+Type   offhand   in Terminal. Keep that window open, small and at the side.
+Then type a task, or press Cmd+Comma and talk. Press Cmd+Comma again to stop listening.
+What you have spoken is answered aloud. "Stop talking to me" switches that off.
+"Tell me when the download is done" and "remind me in 20 minutes" work, too: it goes on watching after the task.
+
+To stop it at any time: push the mouse into the top left corner, hold Esc, or say "stop".
+
+/help shows everything it can do. The whole guide is in README.md.
+
+
+WHAT YOU SHOULD KNOW
+
+- It sees everything on your main screen while it works, and can read the words of a window, also what is scrolled out of
+  sight (never passwords). Those pictures and words go to Anthropic (Claude) or OpenAI (ChatGPT), under the rules of your own account. If your account comes from a school or a company, their rules count.
+- It clicks and types for real, and an AI makes mistakes. It asks before many risky steps, such as buying or deleting, but it
+  can't notice all of them. Don't let it work alone where money, passwords or other people's data are.
+- Text on a website or in a mail could try to trick the AI into something. Watch what it does.
+- With hands-free listening on, what is said in the room can be taken for a task. It leaves most of that out, but not all.
+  Type /listen name and it only reacts to sentences that begin with "Offhand".
+- It uses your plan. Many tasks use up its limits sooner. There is no extra bill, unless your account pays by use.
+- The permissions you give to Terminal count for everything else that you run in Terminal, too.
+- While it is open, Cmd+Comma belongs to Offhand. In other apps, that shortcut usually opens the settings.
+- Offhand isn't made by Anthropic, OpenAI or Apple.
+
+
+UPDATE OR REMOVE IT
+
+A newer version: unzip it and start its install.sh, just as before. Your settings stay.
+Remove it:       offhand --uninstall
+
+
+IF SOMETHING DOESN'T WORK
+
+Type   offhand --doctor   . It checks your account and the permissions, and says what is missing.
+
+
+MAY I PASS IT ON?
+
+Yes. You may use it, change it and give it to others, for free (MIT licence, see the file LICENSE). It comes without any warranty.

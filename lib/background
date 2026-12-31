@@ -1,0 +1,8 @@
+#!/bin/zsh
+# Starts lib/background.swift, which works in a window that may be behind others. Compiles it first if it's new or changed.
+#   background --prepare        only compile it        |  the other commands: see lib/background.swift
+emulate -R zsh
+LIB_HERE=${0:A:h}; source "$LIB_HERE/compiled.zsh" || exit 1
+compiled background || { print -r -- '{"error":"'$WHY'"}'; exit 1; }
+[[ $1 == --prepare ]] && exit 0
+exec "$PROGRAM" "$@"

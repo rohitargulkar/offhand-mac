@@ -1,0 +1,201 @@
+#!/bin/zsh -f
+# offhand-shortcut: lets the shortcut start Offhand when no Offhand window is open, or stops that.
+#
+#   offhand-shortcut on       wait for the shortcut in the background, from now on and after every login
+#   offhand-shortcut off      undo that, and leave nothing behind
+#   offhand-shortcut status   say how things stand; exits 0 if the shortcut is on and works, 1 if not
+#   offhand-shortcut run      wait for the shortcut; this is what the login item runs
+#
+# lib/starter.js does the waiting. `on` adds a login item for it, ~/Library/LaunchAgents/com.offhand.shortcut.plist,
+# which runs this file, so that macOS lists it under this file's name. If this file is ever deleted, the
+# shortcut is gone after the next login.
+
+emulate -R zsh
+umask 022   # launchd refuses a login item that other users could write to
+
+LAUNCHCTL=${OFFHAND_LAUNCHCTL:-/bin/launchctl}        # test/shortcut-test.sh puts a stand-in here
+AGENTS=${OFFHAND_LAUNCH_AGENTS:-$HOME/Library/LaunchAgents}
+WAIT=${OFFHAND_LOGIN_ITEM_WAIT:-10}   # seconds `on` gives the login item to get going
+STATE=${OFFHAND_STATE:-$HOME/.offhand}
+[[ ${1:-} == run && -n ${2:-} ]] && STATE=$2           # a login item doesn't get the settings of your Terminal
+
+SELF=${0:A}   # without symbolic links, so it's the same whichever way Offhand was reached
+LABEL=com.offhand.shortcut
+PLIST=$AGENTS/$LABEL.plist
+JOB=gui/$UID/$LABEL
+COMMAND=$STATE/Offhand.command        # lib/starter.js makes this file, and Terminal runs it
+LOG=$STATE/starter.log
+
+say() { print -r -- "$*"; }
+oops() { print -ru2 -- "$*"; }
+
+# ---------------------------------------------------------------- the login item
+
+xml() { local s=${1//&/&amp;}; s=${s//</&lt;}; print -r -- "${s//>/&gt;}"; }
+
+item_file() {   # what the login item's file should say
+  # Crashed: start it again after a crash, but not over and over if Offhand was deleted or moved.
+  # Interactive: macOS would otherwise slow it down, and the note would come late.
+  cat <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>$LABEL</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>$(xml "$SELF")</string>
+		<string>run</string>
+		<string>$(xml "$STATE")</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<dict>
+		<key>Crashed</key>
+		<true/>
+	</dict>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+</dict>
+</plist>
+EOF
+}
+
+somebody_elses() {   # is one of our files there, but not made by Offhand? Then it says so, and nobody touches it.
+  local file=""
+  if [[ -e $PLIST ]] && ! grep -q -F "/lib/offhand-shortcut</string>" "$PLIST" 2>/dev/null; then file=$PLIST
+  elif [[ -e $COMMAND ]] && ! grep -q -F "# Made by Offhand for its shortcut" "$COMMAND" 2>/dev/null; then file=$COMMAND
+  else return 1; fi
+  oops "There is already a file that Offhand didn't make, so I left it alone: $file"
+}
+
+item_loaded() { "$LAUNCHCTL" print "$JOB" > /dev/null 2>&1; }
+
+item_ready() { [[ -f $PLIST && "$(<"$PLIST")" == "$(item_file)" ]] && item_loaded; }
+
+item_result() {   # "running", or the exit code of its last run (0 if it hasn't run yet)
+  "$LAUNCHCTL" list 2>/dev/null | awk -v label="$LABEL" '$3 == label { print ($1 == "-") ? $2 : "running" }'
+}
+
+unload_item() {   # this also ends the starter
+  local why rc i
+  item_loaded || return 0
+  why=$("$LAUNCHCTL" bootout "$JOB" 2>&1); rc=$?
+  for i in {1..25}; do   # launchd can take a moment to finish; it then answers 36, "in progress"
+    item_loaded || return 0
+    (( rc == 0 || rc == 36 )) || break
+    sleep 0.2
+  done
+  oops "macOS didn't unload the login item (${${why%%$'\n'*}:-no reason given})."
+  return 1
+}
+
+add_item() {   # loading it also starts it, straight away
+  local why
+  unload_item || return 1
+  rm -f -- "$LOG" 2>/dev/null   # a fresh one, to see whether it gets going
+  { mkdir -p -- "$AGENTS" && item_file > "$PLIST"; } 2>/dev/null || {
+    oops "I couldn't write the login item's file, $PLIST."
+    return 1
+  }
+  why=$("$LAUNCHCTL" bootstrap "${JOB:h}" "$PLIST" 2>&1) && item_loaded && return 0
+  oops "macOS didn't accept the login item (${${why%%$'\n'*}:-no reason given}). If offhand-shortcut is switched off in System Settings → General → Login Items & Extensions, switch it on and try again."
+  return 1
+}
+
+wait_for_starter() {   # until it says that it's ready
+  local i result=""
+  for (( i = 0; i < WAIT * 5; i++ )); do
+    grep -q -w ready "$LOG" 2>/dev/null && return 0
+    result=$(item_result)
+    [[ $result == (running|0|) ]] || break   # it has ended with an error
+    sleep 0.2
+  done
+  oops "The login item didn't get going, so the shortcut wouldn't work. Check that offhand-shortcut is switched on in System Settings → General → Login Items & Extensions, and that Offhand isn't inside Desktop, Documents, Downloads or iCloud Drive, where macOS keeps login items out."
+  return 1
+}
+
+remove_item() {   # with everything that the starter made
+  local rc=0
+  unload_item || rc=1
+  if ! rm -f -- "$PLIST" "$COMMAND" "$LOG" 2>/dev/null; then
+    rc=1
+    oops "I couldn't delete all of its files. These may be left: $PLIST, $COMMAND, $LOG"
+  elif (( rc )); then
+    oops "Its file is deleted, though, so it won't be there the next time you log in."
+  fi
+  return $rc
+}
+
+# ---------------------------------------------------------------- the commands
+
+undo_on() {   # back to what switch_on found: $had_item, $had_job
+  local rc=0
+  remove_item || rc=1
+  if [[ -n $had_item ]]; then
+    print -r -- "$had_item" > "$PLIST" || rc=1
+    if (( had_job )); then "$LAUNCHCTL" bootstrap "${JOB:h}" "$PLIST" > /dev/null 2>&1 || rc=1; fi
+  fi
+  if (( rc )); then oops "I couldn't put everything back. To clean up, run: offhand --shortcut off"
+  else oops "I put everything back the way it was."; fi
+}
+
+switch_on() {
+  local had_item="" had_job=0
+  somebody_elses && { oops "Nothing was changed."; return 1; }
+  if item_ready && [[ $(item_result) == (running|) ]]; then
+    say "The shortcut is already on. To switch it off: offhand --shortcut off"
+    return 0
+  fi
+  [[ -f $PLIST ]] && had_item=$(<"$PLIST")
+  item_loaded && had_job=1
+
+  trap 'oops "Interrupted."; undo_on; exit 130' INT TERM HUP
+  add_item && wait_for_starter || { undo_on; return 1; }
+  trap - INT TERM HUP
+  say "The shortcut is on, and a login item keeps it on after a restart. When no Offhand window is open, Cmd+Comma now opens one that listens straight away."
+  say "While this is on, Cmd+Comma never opens the settings of your other apps; use their menus for that. To switch it off: offhand --shortcut off"
+}
+
+switch_off() {
+  local found=0
+  somebody_elses && return 1
+  if [[ -e $PLIST || -e $COMMAND || -e $LOG ]] || item_loaded; then found=1; remove_item || return 1; fi
+  if (( found )); then say "The shortcut is off, and the login item is gone. While an Offhand window is open, its own shortcuts still work."
+  else say "The shortcut wasn't on, so there was nothing to undo."; fi
+}
+
+show_status() {
+  local result
+  if somebody_elses; then return 1; fi
+  if item_ready; then
+    result=$(item_result)
+    if [[ $result == (running|) ]]; then
+      say "Shortcut: on. When no Offhand window is open, Cmd+Comma opens one that listens straight away."
+      return 0
+    fi
+    say "Shortcut: not working. Its login item is installed, but has stopped (code $result). To fix it: offhand --shortcut on"
+  elif item_loaded; then say "Shortcut: out of date, for example because Offhand was moved. To fix it: offhand --shortcut on"
+  elif [[ -e $PLIST ]]; then say "Shortcut: not working. The login item's file is there, but macOS hasn't loaded it. To fix it: offhand --shortcut on"
+  else say "Shortcut: off. Offhand only starts when you start it. To switch it on: offhand --shortcut on"; fi
+  return 1
+}
+
+run_starter() {
+  mkdir -p -- "$STATE"
+  exec /usr/bin/osascript -l JavaScript "${SELF:h}/starter.js" "$STATE" "${SELF:h:h}/offhand" < /dev/null > /dev/null 2>> "$LOG"
+}
+
+main() {
+  case ${1:-} in
+    on) switch_on ;;
+    off) switch_off ;;
+    status) show_status ;;
+    run) run_starter ;;
+    *) oops "Use one of: offhand --shortcut on, offhand --shortcut off, offhand --shortcut status"; return 2 ;;
+  esac
+}
+
+main "$@"; exit   # on one line, so that editing this file while it runs is harmless

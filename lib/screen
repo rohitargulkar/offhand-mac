@@ -1,0 +1,7 @@
+#!/bin/zsh
+# Starts lib/screen.swift, which keeps a feed of the screen open during a task. Compiles it first if it's new or changed.
+#   screen --prepare        only compile it        |  screen FILE ORDERS    see lib/screen.swift
+emulate -R zsh
+LIB_HERE=${0:A:h}; source "$LIB_HERE/compiled.zsh" || exit 1
+[[ $1 == --prepare ]] || { compiled_already screen || exit 1; exec "$PROGRAM" "$@"; }
+compiled screen || { print -r -- "$WHY"; exit 1; }

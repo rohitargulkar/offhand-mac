@@ -1,0 +1,7 @@
+#!/bin/zsh
+# Starts lib/button.swift, the round button in the corner of the screen. Compiles it first if it's new or changed.
+#   button RUN_DIR LAUNCHER_PID        see lib/button.swift
+emulate -R zsh
+LIB_HERE=${0:A:h}; source "$LIB_HERE/compiled.zsh" || exit 1
+compiled button || { print -u2 -r -- "the button can't start: $WHY"; exit 1; }
+exec "$PROGRAM" "$@"

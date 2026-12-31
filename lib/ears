@@ -1,0 +1,30 @@
+#!/bin/zsh
+# Starts Offhand's ears (lib/ears.swift), which listen in hands-free mode. Compiles them first if they're new or changed.
+#   ears [--pause SECONDS] [--file AUDIO]...  |  ears --check        (commands and events: see lib/ears.swift)
+#   ears --prepare        only compiles them, so that the first start is quick, too
+emulate -R zsh
+source=${0:A:h}/ears.swift state=${OFFHAND_STATE:-$HOME/.offhand}
+tools=${OFFHAND_EARS_TOOLS:-/Library/Developer/CommandLineTools}      # tests point this at an empty folder
+problem() { print -r -- $'problem\t'"$1"; print closed; exit 1; }
+# In a test, only recordings: never the real microphone.
+[[ -n $OFFHAND_LISTEN_TEST && ${@[(I)--file]} == 0 && $1 != (--check|--which|--prepare) ]] && problem "REFUSED: a test wanted to use the real microphone."
+
+# The program's name contains a checksum of its source, so an old one is never used after a change.
+program=$state/ears-$(/usr/bin/cksum < "$source" | /usr/bin/tr ' ' '-')
+if [[ ! -x $program ]]; then
+  print preparing
+  # Without the tools, calling a compiler would make macOS open a window that offers to install them.
+  [[ -x $tools/usr/bin/swiftc && -d $tools/SDKs/MacOSX.sdk ]] ||
+    problem "Hands-free mode needs Apple's Command Line Tools. Install them by typing xcode-select --install in Terminal, then try again."
+  mkdir -p "$state" || problem "Hands-free mode can't write to the folder $state."
+  # Compile under another name first: if two start at once, neither ever runs a half-written program.
+  new=$(mktemp -d "$state/ears-new.XXXXXX") || problem "Hands-free mode can't write to the folder $state."
+  trap 'rm -rf "$new"' EXIT; trap 'exit 1' INT TERM HUP
+  "$tools/usr/bin/swiftc" -sdk "$tools/SDKs/MacOSX.sdk" -parse-as-library -O "$source" -o "$new/ears" > "$new/errors" 2>&1 ||
+    problem "Hands-free mode couldn't be prepared: Apple's compiler reported an error. Updating macOS and the Command Line Tools may help."
+  old=("$state"/ears-<->-<->(N))
+  mv -f "$new/ears" "$program" && rm -f -- ${old:#$program}
+  rm -rf "$new"; trap - EXIT INT TERM HUP
+fi
+[[ $1 == --prepare ]] && exit 0
+exec "$program" "$@"

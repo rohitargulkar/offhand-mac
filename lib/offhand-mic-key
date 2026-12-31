@@ -1,0 +1,322 @@
+#!/bin/zsh -f
+# offhand-mic-key: gives the 🎤 key on this MacBook's own keyboard to Offhand, or gives it back.
+#
+#   offhand-mic-key on       make 🎤 act as right Control, which lib/listen.js waits for, now and at every login
+#   offhand-mic-key off      undo both: 🎤 goes back to what macOS does with it
+#   offhand-mic-key status   say what is in place; exits 0 if everything is, 1 if not
+#   offhand-mic-key apply    only the remap, without a word; this is what the login item runs
+#
+# Why right Control: holding it doesn't repeat, and each repeat of another key would pause Dictation. By
+# itself it does nothing in other apps, and MacBooks don't have one. Offhand's first version used F18
+# instead; `on` replaces that and `off` removes it.
+#
+# macOS's own hidutil does the remap, and macOS forgets it at every restart. So `on` also adds a login
+# item, ~/Library/LaunchAgents/com.offhand.mic-key.plist, which runs this file. macOS lists it under
+# this file's name. If this file is ever deleted, the remap just stops coming back.
+# Other keyboards, and any other remaps on this one, are left alone.
+
+emulate -R zsh
+umask 022   # launchd refuses a login item that other users could write to
+
+HIDUTIL=${OFFHAND_HIDUTIL:-/usr/bin/hidutil}          # test/mic-key-test.sh puts stand-ins here
+LAUNCHCTL=${OFFHAND_LAUNCHCTL:-/bin/launchctl}
+DEFAULTS=${OFFHAND_DEFAULTS:-/usr/bin/defaults}
+AGENTS=${OFFHAND_LAUNCH_AGENTS:-$HOME/Library/LaunchAgents}
+WAIT=${OFFHAND_LOGIN_ITEM_WAIT:-10}   # seconds `on` gives the login item to do its job
+
+SELF=${0:A}
+LABEL=com.offhand.mic-key
+PLIST=$AGENTS/$LABEL.plist
+JOB=gui/$UID/$LABEL
+
+# Only the keyboard. The built-in trackpad has the same name and IDs, so those alone aren't enough.
+KEYBOARD='{"Product":"Apple Internal Keyboard / Trackpad","PrimaryUsagePage":1,"PrimaryUsage":6}'
+# Keys the way hidutil numbers them. 🎤 is what F5 becomes in the keyboard's FnFunctionUsageMap,
+# which `ioreg -l -w0` shows.
+MIC=$(( 0xC000000CF )) RIGHT_CONTROL=$(( 0x7000000E4 )) F18=$(( 0x70000006D ))
+OURS="$MIC $RIGHT_CONTROL"
+OLD="$MIC $F18"
+
+# The remaps on the built-in keyboard, each as "FROM TO": all of them, Offhand's, and everyone else's.
+typeset -a remaps mine others
+
+say() { print -r -- "$*"; }
+oops() { print -ru2 -- "$*"; }
+
+# ---------------------------------------------------------------- the remap
+
+read_remaps() {
+  local out list
+  local -a part
+  remaps=() mine=() others=()
+  out=$("$HIDUTIL" property --matching "$KEYBOARD" --get UserKeyMapping 2>/dev/null) || {
+    oops "I couldn't read the keyboard's settings, because macOS's hidutil tool failed."
+    return 1
+  }
+  # hidutil prints a header, then for each keyboard that matches: an ID, "UserKeyMapping", and
+  # (null) or a list, spread over several lines:
+  #   ( { HIDKeyboardModifierMappingDst = 30064771300; HIDKeyboardModifierMappingSrc = 51539607759; } )
+  part=("${(@s:UserKeyMapping:)out}")
+  if (( $#part != 2 )); then
+    oops "I expected to find one built-in keyboard on this Mac, but found $(( $#part - 1 ))."
+    return 1
+  fi
+  list=${part[2]//[[:space:]]/}
+  [[ $list == "(null)" ]] && return 0
+  while [[ $list =~ 'HIDKeyboardModifierMappingDst=([0-9]+);HIDKeyboardModifierMappingSrc=([0-9]+);' ]]; do
+    remaps+=("$match[2] $match[1]")
+    list=${list/$MATCH/}
+  done
+  if [[ $list != "("* || -n ${list//[()\{\},]/} ]]; then   # only the brackets should be left
+    oops "I couldn't make sense of the remaps already on this keyboard."
+    return 1
+  fi
+  mine=("${(M@)remaps:#($OURS|$OLD)}") others=("${(@)remaps:#($OURS|$OLD)}")
+}
+
+has_remap() { [[ "$mine" == "$OURS" ]]; }   # and not the old one too
+
+set_remaps() {   # set_remaps "FROM TO"...   replaces the keyboard's whole list
+  local pair
+  local -a json
+  for pair in "$@"; do
+    json+=("{\"HIDKeyboardModifierMappingSrc\":${pair% *},\"HIDKeyboardModifierMappingDst\":${pair#* }}")
+  done
+  "$HIDUTIL" property --matching "$KEYBOARD" --set "{\"UserKeyMapping\":[${(j:,:)json}]}" 2>&1
+}
+
+change_remaps() {   # like set_remaps, then checks that it took; if not, puts the old list back
+  local out why=""
+  local -a before=("$remaps[@]") want=("$@")
+  out=$(set_remaps "$want[@]") || why=" (hidutil: ${${out%%$'\n'*}:-no reason given})"
+  if [[ ${(L)out} == *"input monitoring"* ]]; then
+    # When the list includes a letter, number or symbol key, macOS ignores it unless the program has
+    # this permission, yet reports it back as if it were in use. This hint is the only sign.
+    oops "macOS refused the change. A letter, number or symbol key is remapped on this keyboard too, and changing a list like that takes a permission: System Settings → Privacy & Security → Input Monitoring."
+  elif read_remaps; then
+    [[ ${(j:,:)${(@o)remaps}} == ${(j:,:)${(@o)want}} ]] && return 0
+    oops "macOS didn't accept the change to the 🎤 key$why."
+  fi
+  set_remaps "$before[@]" > /dev/null
+  return 1
+}
+
+set_mine() {   # set_mine ["FROM TO"...]   after read_remaps: these are now Offhand's remaps; the others stay
+  [[ ${(j:,:)mine} == ${(j:,:)@} ]] || change_remaps "$others[@]" "$@"
+}
+
+add_remap() {
+  read_remaps || return 1
+  if ! has_remap && [[ -n ${(M)others:#$MIC *} ]]; then
+    oops "Something else already remaps the 🎤 key, so I left it alone. Turn that off first, then try again."
+    return 1
+  fi
+  set_mine "$OURS"
+}
+
+drop_remap() { read_remaps && set_mine; }
+
+# ---------------------------------------------------------------- the login item
+
+item_file() {   # what the login item's file should say
+  local me=${SELF//&/&amp;}
+  me=${${me//</&lt;}//>/&gt;}
+  cat <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>$LABEL</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>$me</string>
+		<string>apply</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+</dict>
+</plist>
+EOF
+}
+
+item_loaded() { "$LAUNCHCTL" print "$JOB" > /dev/null 2>&1; }
+
+item_ready() { [[ -f $PLIST && "$(<"$PLIST")" == "$(item_file)" ]] && item_loaded; }
+
+item_result() {   # "running", or the exit code of its last run (0 if it hasn't run yet)
+  "$LAUNCHCTL" list 2>/dev/null | awk -v label="$LABEL" '$3 == label { print ($1 == "-") ? $2 : "running" }'
+}
+
+unload_item() {
+  local why rc i
+  item_loaded || return 0
+  why=$("$LAUNCHCTL" bootout "$JOB" 2>&1); rc=$?
+  for i in {1..25}; do   # launchd can take a moment to finish; it then answers 36, "in progress"
+    item_loaded || return 0
+    (( rc == 0 || rc == 36 )) || break
+    sleep 0.2
+  done
+  oops "macOS didn't unload the login item (${${why%%$'\n'*}:-no reason given})."
+  return 1
+}
+
+add_item() {   # loading it also runs it, straight away
+  local why
+  unload_item || return 1
+  { mkdir -p -- "$AGENTS" && item_file > "$PLIST"; } 2>/dev/null || {
+    oops "I couldn't write the login item's file, $PLIST."
+    return 1
+  }
+  why=$("$LAUNCHCTL" bootstrap "${JOB:h}" "$PLIST" 2>&1) && item_loaded && return 0
+  oops "macOS didn't accept the login item (${${why%%$'\n'*}:-no reason given}). If offhand-mic-key is switched off in System Settings → General → Login Items & Extensions, switch it on and try again."
+  return 1
+}
+
+remove_item() {
+  local rc=0
+  unload_item || rc=1
+  if ! rm -f -- "$PLIST" 2>/dev/null; then
+    rc=1
+    oops "I couldn't delete the login item's file, so it would run again at your next login: $PLIST"
+  elif (( rc )); then
+    oops "Its file is deleted, though, so it won't be there the next time you log in."
+  fi
+  return $rc
+}
+
+# ---------------------------------------------------------------- the commands
+
+setting() {   # setting ARGUMENTS...   what macOS's defaults tool answers, without spaces and line breaks
+  local text=$("$DEFAULTS" "$@" 2>/dev/null)
+  print -r -- "${text//[[:space:]]/}"
+}
+
+# Other settings that clash with 🎤 as right Control, one line each. None of them can change what 🎤 itself
+# sends: macOS applies the Modifier Keys in System Settings before hidutil's remaps, and each remap only once.
+show_clashes() {
+  local keys shortcuts same_key="so that key opens the listening box just like 🎤 does."
+  local pair="HIDKeyboardModifierMappingDst=$RIGHT_CONTROL;HIDKeyboardModifierMappingSrc="
+  keys=$(setting -currentHost read -g)   # has the Modifier Keys of every keyboard
+  if [[ ${keys//$pair$RIGHT_CONTROL;/} == *$pair* ]]; then
+    say "Note: System Settings → Keyboard → Keyboard Shortcuts → Modifier Keys turns a different key into Control, $same_key"
+  fi
+  if [[ -n ${(M)others:#* $RIGHT_CONTROL} ]]; then
+    say "Note: another program turns a different key into right Control, $same_key"
+  fi
+
+  # Shortcut 164 is Dictation's. macOS stores "press twice" as type "modifier", with the key's flag first.
+  shortcuts=$(setting read com.apple.symbolichotkeys AppleSymbolicHotKeys)
+  if [[ $shortcuts =~ '[{;]164=\{enabled=1;value=\{parameters=\(([0-9]+),[^)]*\);type=modifier;' ]] && (( match[1] & 0x40000 )); then
+    say "Note: while 🎤 acts as right Control, two quick taps on it also start Dictation in whatever app is in front, because Dictation's shortcut is \"Press Control Key Twice\" (System Settings → Keyboard → Dictation)."
+  fi
+  return 0
+}
+
+wait_for_item() {   # until the login item has run, and the remap is there because of it
+  local i found result why
+  for (( i = 0; i < WAIT * 5; i++ )); do
+    read_remaps || return 1
+    has_remap; found=$?
+    # Looked up second, because a remap that macOS refuses shows up for a moment, until the login item gives up.
+    result=$(item_result)
+    case $result in
+      running) ;;
+      0|"") (( found == 0 )) && return 0 ;;   # "" if launchctl won't say
+      *) break ;;
+    esac
+    sleep 0.2
+  done
+  if [[ $result == 1 ]]; then   # it ran, but `apply` failed, although the same remap worked from here
+    why="macOS refused it, probably because a letter, number or symbol key is remapped on this keyboard too. A login item needs the Input Monitoring permission to change a list like that."
+  else
+    why="Check that offhand-mic-key is switched on in System Settings → General → Login Items & Extensions, and that Offhand isn't inside Desktop, Documents, Downloads or iCloud Drive, where macOS keeps login items out."
+  fi
+  oops "The login item couldn't remap the 🎤 key by itself, so the remap would have been lost at the next restart. $why"
+  return 1
+}
+
+undo_on() {   # back to what switch_on found: $had_mine, $had_item, $had_job
+  local rc=0
+  if (( item_touched )); then
+    remove_item || rc=1
+    if [[ -n $had_item ]]; then
+      print -r -- "$had_item" > "$PLIST" || rc=1
+      if (( had_job )); then "$LAUNCHCTL" bootstrap "${JOB:h}" "$PLIST" > /dev/null 2>&1 || rc=1; fi
+    fi
+  fi
+  { read_remaps && set_mine "$had_mine[@]"; } 2>/dev/null || rc=1
+  if (( rc )); then oops "I couldn't put everything back. To clean up, run: offhand --mic-key off"
+  else oops "I put everything back the way it was."; fi
+}
+
+switch_on() {
+  local had_item="" had_job=0 item_touched=0
+  local -a had_mine
+  read_remaps || { oops "Nothing was changed."; return 1; }
+  if has_remap && item_ready; then
+    say "The 🎤 key already belongs to Offhand, and will again each time you log in. To put it back to normal: offhand --mic-key off"
+    show_clashes
+    return 0
+  fi
+  had_mine=("$mine[@]")
+  [[ -f $PLIST ]] && had_item=$(<"$PLIST")
+  item_loaded && had_job=1
+
+  trap 'oops "Interrupted."; undo_on; exit 130' INT TERM HUP
+  add_remap || { oops "Nothing was changed."; return 1; }
+  if ! item_ready; then
+    # Now take the remap out again and let the login item do it. After a restart it will have to
+    # manage alone, and this is the only way to know that it can.
+    drop_remap && item_touched=1 && add_item && wait_for_item || { undo_on; return 1; }
+  fi
+  trap - INT TERM HUP
+  say "The 🎤 key now belongs to Offhand, and a login item will set that up again each time you log in. To put the key back to normal: offhand --mic-key off"
+  show_clashes
+}
+
+switch_off() {
+  local found=0 item_left=0 remap_left=0
+  # The login item goes first, so that it can't bring the remap back.
+  if [[ -e $PLIST ]] || item_loaded; then found=1; remove_item || item_left=1; fi
+  if ! read_remaps; then remap_left=1
+  elif (( $#mine )); then found=1; drop_remap || remap_left=1; fi
+
+  if (( remap_left && item_left )); then oops "So the 🎤 key may still be remapped, even after a restart."
+  elif (( remap_left )); then oops "So the 🎤 key may still be remapped. There's no login item any more, though, so a restart puts the key back to normal."
+  elif (( item_left )); then oops "The 🎤 key itself is back to normal."
+  elif (( found )); then say "The 🎤 key is back to normal, and Offhand's login item is gone."
+  else say "Offhand wasn't using the 🎤 key, so there was nothing to undo."; fi
+  return $(( remap_left || item_left ))
+}
+
+show_status() {
+  local rc=0
+  if ! read_remaps; then rc=1   # it has said why
+  elif has_remap; then say "Remap: on. The 🎤 key acts as right Control, the key Offhand listens for."
+  elif (( $#mine )); then rc=1; say "Remap: out of date. The 🎤 key acts as F18, as in Offhand's first version. To fix it: offhand --mic-key on"
+  elif [[ -n ${(M)others:#$MIC *} ]]; then rc=1; say "Remap: off. Something else remaps the 🎤 key."
+  else rc=1; say "Remap: off. The 🎤 key does what macOS normally does with it."; fi
+
+  if item_ready; then say "Login item: installed. It turns the remap on each time you log in."
+  else
+    rc=1
+    if item_loaded; then say "Login item: out of date, for example because Offhand was moved. To fix it: offhand --mic-key on"
+    elif [[ -e $PLIST ]]; then say "Login item: its file is there, but macOS hasn't loaded it. To fix it: offhand --mic-key on"
+    else say "Login item: not installed."; fi
+  fi
+  show_clashes
+  return $rc
+}
+
+main() {
+  case ${1:-} in
+    on) switch_on ;;
+    off) switch_off ;;
+    status) show_status ;;
+    apply) add_remap ;;
+    *) oops "Use one of: offhand --mic-key on, offhand --mic-key off, offhand --mic-key status"; return 2 ;;
+  esac
+}
+
+main "$@"; exit   # on one line, so that editing this file while it runs is harmless
