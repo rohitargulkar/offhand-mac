@@ -71,7 +71,7 @@ Offhand (local): an AI that sees your screen and uses your mouse and keyboard.
   offhand --effort high      how hard the AI thinks: low, medium, high, xhigh or max
   offhand --no-bubble      don't show the AI's words beside the round button, only in this window
   offhand --no-button        don't show the round button in the corner of the screen
-  offhand --no-hands-free    don't listen from the start (/hands-free at start off: never do; on: the usual)
+  offhand --hands-free       listen from the start, only this time (/hands-free at start on: always)
   offhand --pause 3          hands-free: how many seconds of silence end what you say (now $(pause_length))
   offhand --noise 5          hands-free: speech below 5 of 15 bars is background noise (now $(noise_level); 0: off)
   offhand --shortcut on      let Cmd+Comma start Offhand too when no window is open (off: undo, status: check)
@@ -94,10 +94,11 @@ Some simple commands work at once, without the AI: "scroll down", "again", "turn
 "new tab", "zoom in" and "go back".
 /background on lets Offhand work in a window behind the others while you do something else (an experiment).
 /lock Robinhood or /lock robinhood.com: Offhand can't use that app or website any more ("never touch Robinhood" does the same).
-Before something risky that you didn't ask for, Offhand asks "Can I …?" here and in the bubble. Answer "yes" (this time), "always" (it never asks that again), or say
+Before something that is hard to undo, such as sending or deleting, Offhand asks "Can I …?" here and in the bubble (/ask less: not if you have asked for it in plain words). Answer "yes" (this time), "always" (it never asks that again), or say
 what to do instead. /always shows what is allowed for good, and /always forget takes it back.
 /unlock takes it back, but only typed. /apps shows which apps it may use; /apps ask on makes it ask before it uses one for the first time.
 "When I say set up for calc, open Notes, Google Docs and my Calc folder": from then on, "set up for calc" opens them all at once. /setup shows them.
+/look on sends a picture of the screen along with each task, which saves about two seconds. Usually the AI looks only when a task needs it.
 /usage shows what this window has used of your plan so far, and /speed how long each kind of action takes. After 40 steps in one task, or 300 in one
 window, Offhand pauses and asks. /limit 60 changes that, /limit off never pauses. For one long job, e.g.
 overnight: /long 500, then the job. Only you can allow that, by typing yes.
@@ -238,6 +239,7 @@ mcp_env_pairs() {   # NAME=VALUE lines for the tool server's environment
   print -r -- "OFFHAND_LISTENING_FILE=$STATE/listening"   # exists while you speak: the tools hold still
   print -r -- "OFFHAND_LOG=$RUN/actions.log"
   print -r -- "OFFHAND_ASKED_FILE=$RUN/asked"   # what you have said yourself needs no question, see own_words
+  asks_more && print -r -- "OFFHAND_ASK=more"           # then that isn't enough for what is hard to undo, see /ask
   [[ -n $OWN_APP ]] && print -r -- "OFFHAND_OWN_APP=$OWN_APP"   # keys that would end Offhand itself are never pressed there
   [[ -z $fake_screen || -n ${OFFHAND_TEST_ELEMENTS:-} ]] && print -r -- "OFFHAND_ELEMENTS=${OFFHAND_TEST_ELEMENTS:-$LIB/elements}"   # the names of buttons, and the words of a window
   [[ -z $fake_screen && ${OFFHAND_FEED:-1} != 0 ]] && print -r -- "OFFHAND_SCREEN=$RUN/feed"   # a feed of the screen, see run_task
@@ -712,8 +714,25 @@ start_afresh() {   # a long conversation: begin a new one that knows everything 
   SESSION_ID="" SIZE=0
 }
 FRESH_WHY=""   # why the next conversation is a new one, if not because of its length
-# Hands-free mode is on from the start, unless you have said otherwise. Only in a window that listens at all, and only in one at a time: two would both do what you say.
-starts_listening() { (( voice )) && [[ ${OFFHAND_HANDS_FREE:-1} != 0 && ! -e $STATE/starts-quiet ]] && print 1 || print 0; }
+# Hands-free mode is off at the start, unless you have said otherwise ($STATE/starts-listening; starts-quiet is the older way to say no). Only in a window that listens at all, and only in one at a time: two would both do what you say.
+starts_listening() { (( voice )) && [[ ${OFFHAND_HANDS_FREE:-$([[ -e $STATE/starts-listening && ! -e $STATE/starts-quiet ]] && print 1 || print 0)} != 0 ]] && print 1 || print 0; }
+asks_more() { [[ ${OFFHAND_ASK:-$([[ -e $STATE/asks-less ]] && print less || print more)} != less ]]; }   # see ruleAsks in lib/mac-mcp.js
+set_ask() {   # /ask [more|less]
+  case ${(L)${1// /}} in
+    less) : > "$STATE/asks-less"; say "What you ask for in plain words now counts as your yes: \"delete this note\" deletes it. /ask more takes that back." ;;
+    more) rm -f "$STATE/asks-less"; say "Offhand now asks each time before it sends, deletes, installs or changes something that is hard to undo, even if you have asked for it." ;;
+    *) if asks_more; then say "Offhand asks before it sends, deletes, installs or changes something that is hard to undo. /ask less: what you ask for in plain words is enough."
+       else say "What you ask for in plain words counts as your yes. /ask more: Offhand asks each time."; fi ;;
+  esac
+}
+set_look() {   # /look [on|off]
+  case ${(L)${1// /}} in
+    on) : > "$STATE/looks-first"; say "A picture of the screen now goes to the AI together with each task. That saves about two seconds." ;;
+    off) rm -f "$STATE/looks-first"; say "No picture goes along with a task any more. The AI still looks at the screen when a task needs it." ;;
+    *) if [[ -e $STATE/looks-first ]]; then say "A picture of the screen goes to the AI together with each task. /look off: only when a task needs it."
+       else say "The AI looks at the screen only when a task needs it. /look on: a picture goes along with each task, which saves about two seconds."; fi ;;
+  esac
+}
 listen_now() {
   (( voice )) || return 0
   local other pid
@@ -726,8 +745,8 @@ listen_now() {
 }
 listen_at_start() {   # /hands-free at start [on|off]
   case $1 in
-    *off|*no) : > "$STATE/starts-quiet"; say "From now on, Offhand starts without listening. Cmd+Comma or /hands-free switches it on." ;;
-    *) rm -f "$STATE/starts-quiet"; say "From now on, Offhand listens as soon as it starts." ;;
+    *off|*no) rm -f "$STATE/starts-listening"; : > "$STATE/starts-quiet"; say "From now on, Offhand starts without listening. Cmd+Comma or /hands-free switches it on." ;;
+    *) rm -f "$STATE/starts-quiet"; : > "$STATE/starts-listening"; say "From now on, Offhand listens as soon as it starts." ;;
   esac
 }
 toggle_hands_free() {
@@ -1586,6 +1605,8 @@ repl() {
       /voice|/talk) open_listener; continue ;;
       /hands-free|/handsfree) toggle_hands_free; continue ;;
       /hands-free*start*|/handsfree*start*) (( SPOKEN )) || listen_at_start "$word"; continue ;;
+      /ask|/ask\ *) (( SPOKEN )) || set_ask "${line#*[aA]sk}"; continue ;;
+      /look|/look\ *) (( SPOKEN )) || set_look "${line#*[lL]ook}"; continue ;;
       /pause*) set_pause "${word#/pause}"; continue ;;
       /speak*) (( SPOKEN )) || set_speaks "${word#/speak}"; continue ;;
       /watch*) set_watch "${word#/watch}"; continue ;;

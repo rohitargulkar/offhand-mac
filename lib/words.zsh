@@ -22,7 +22,8 @@ feed_brain() {   # feed_brain FOLDER: the input of Claude's program
   done
 }
 # The screen comes along with a task, so that the AI doesn't have to ask for it first; that took two seconds in every fourth task. Not if the task begins
-# with opening something. It also goes along when talk in the room is taken for a task. OFFHAND_FIRST_LOOK=0 switches it off.
+# with opening something. It also goes along when talk in the room is taken for a task. So it is off at first, and /look on
+# switches it on (OFFHAND_FIRST_LOOK=1 or 0 for one window).
 # The tools know the picture, too (firstLook in mac-mcp.js), so a click still needs the place to look as it does in there.
 LOOK=""   # the file with the picture for this task, or nothing
 # Taking the picture and making it smaller needs about 0.3 seconds, and the AI would wait for that. So while you are still speaking it is taken again with each new
@@ -36,7 +37,7 @@ take_look() {   # take_look FILE: the screen as the AI gets it. Nothing is there
   (( $? == 0 )) && [[ -s $new ]] && mv -f "$new" "$1" && return 0
   rm -f "$new"; return 1
 }
-may_look() { (( ${OFFHAND_FIRST_LOOK:-1} )) && [[ -n ${OFFHAND_LOOK_FROM:-} || $dry_run != 1 ]] && [[ ! -e $RUN/in-background ]]; }
+may_look() { (( ${OFFHAND_FIRST_LOOK:-$([[ -e $STATE/looks-first ]] && print 1 || print 0)} )) && [[ -n ${OFFHAND_LOOK_FROM:-} || $dry_run != 1 ]] && [[ ! -e $RUN/in-background ]]; }
 no_look_needed() { [[ ${(L)1##*\) } =~ '^((okay|ok|so|and|um|uh|please|can you|could you|now|hey),? )*((open|play|search|google|quit|turn|find me) |go to (the )?[a-z.]+[.!]?$)' ]]; }   # it begins with opening something
 look_ahead() {   # called all the time while nothing runs
   local now=""

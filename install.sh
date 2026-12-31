@@ -123,13 +123,13 @@ fi
 
 # ---------------------------------------------------------------- 4. how it starts
 step 4 "Your microphone"
-if (( ${MACOS%%.*} < 26 )); then rm -f "$STATE/starts-quiet"; : > "$STATE/starts-quiet"; say "  Hands-free listening needs macOS 26 or newer. You can type, or hold Cmd + Right Shift and talk."
+if (( ${MACOS%%.*} < 26 )); then rm -f "$STATE/starts-quiet" "$STATE/starts-listening"; : > "$STATE/starts-quiet"; say "  Hands-free listening needs macOS 26 or newer. You can type, or hold Cmd + Right Shift and talk."
 elif [[ -n $old ]]; then ok "It stays as you have set it."
 else
   say "  Offhand can listen all the time while its window is open. Your Mac turns speech into text by itself; only the text goes to the AI."
   say "  But whatever is said in the room can be taken for a task."
-  if yes_to "Should it listen as soon as you start it?"; then rm -f "$STATE/starts-quiet"; ok "It will. Cmd+Comma switches listening off and on."
-  else : > "$STATE/starts-quiet"; ok "It won't. Press Cmd+Comma when you want to talk."; fi
+  if yes_to "Should it listen as soon as you start it?"; then rm -f "$STATE/starts-quiet"; : > "$STATE/starts-listening"; ok "It will. Cmd+Comma switches listening off and on."
+  else rm -f "$STATE/starts-listening"; : > "$STATE/starts-quiet"; ok "It won't. Press Cmd+Comma when you want to talk."; fi
 fi
 
 # ---------------------------------------------------------------- 5. what macOS has to allow

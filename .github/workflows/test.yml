@@ -1,0 +1,19 @@
+# The tests on a real Mac. They use stand-ins for the AI, the mouse, the keyboard and the microphone.
+name: tests
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [mcp-smoke, install-test, commands-test, voice-flow-test, limits-test, models-test, memory-test]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Can zsh read every file?
+        run: for f in offhand install.sh uninstall.sh lib/*.zsh test/*.sh; do /bin/zsh -n "$f" || exit 1; done
+      - name: ${{ matrix.test }}
+        run: /bin/zsh ./test/${{ matrix.test }}.sh

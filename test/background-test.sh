@@ -1,7 +1,6 @@
 #!/bin/zsh
 # Tests one decision of lib/background.swift: may a text be typed key by key, after the first way of entering it? Only if it is certain that the
 # first one did nothing. Otherwise it would be there twice. It touches no app and needs no permission. (Finding 21 of the review of 26 December 2026.)
-# Whether clicks and text arrive in a real window behind others: background-live-test.sh, which only you can run.
 emulate -R zsh
 F=${0:A:h:h} tools=/Library/Developer/CommandLineTools
 T=$(mktemp -d "${TMPDIR:-/tmp}/offhand background check.XXXXXX") || exit 1; trap 'rm -rf "$T"' EXIT

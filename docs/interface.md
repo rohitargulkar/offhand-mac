@@ -1,12 +1,12 @@
 # How the hand and the bubble look
 
-The design was approved on 26 December 2026, as a picture with six examples and a kit made by Codex. The code is in `lib/button.swift`. If something here and the picture disagree, the picture is right.
+The code is in `lib/button.swift`.
 
 ## The hand
 
 - The mark is `docs/hand.svg`: an open OK hand with a small gap on the left, three fingers and one round palm. It is always upright.
 - 44 × 44 circle, the hand in a 25 × 25 box, 0.75 to the right and 0.5 up, so that it looks centred. White in dark mode, black in light mode.
-- While something is going on, a symbol takes the place of the hand (the user's wish, 27 December 2026): the wheel, the microphone, an eye, a bell, a question mark. Then the bubble has no symbol, and it isn't there at all if the symbol says everything: thinking, working, listening.
+- While something is going on, a symbol takes the place of the hand: the wheel, the microphone, an eye, a bell, a question mark. Then the bubble has no symbol, and it isn't there at all if the symbol says everything: thinking, working, listening.
 - Real glass from macOS 26 on, with a thin layer in the bubble's colour, so that both belong together on any background. A drawn surface on older systems, with "Reduce transparency" and with "Increase contrast".
 
 ## The bubble

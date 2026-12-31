@@ -50,7 +50,7 @@ fresh_part() (
   check "it only looks whether you are signed in, and asks Claude and ChatGPT for nothing else" 0 '[[ -s $D/calls ]] && ! grep -qvxE -- "--help|auth status|login status" "$D/calls"'
 )
 update_part() (
-  new_mac update yes missing; "$D/bin/get-tools"; installs y y y "" ""; check "if you want it to listen from the start, it does" 0 '[[ ! -e $HOME/.offhand/starts-quiet && -x $(app)/offhand ]]'
+  new_mac update yes missing; "$D/bin/get-tools"; installs y y y "" ""; check "if you want it to listen from the start, it does" 0 '[[ ! -e $HOME/.offhand/starts-quiet && -e $HOME/.offhand/starts-listening && -x $(app)/offhand ]]'
   print 7 > "$HOME/.offhand/noise"; print "a rule" > "$HOME/.offhand/rules"; print old > "$(app)/lib/left-over.zsh"
   cp -Rp "$UNZIPPED" "$D/Offhand 2"; print "2.0 (test)" > "$D/Offhand 2/VERSION"; UNZIPPED="$D/Offhand 2"
   installs y "" ""

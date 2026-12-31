@@ -166,6 +166,7 @@ prepare() {   # prepare NAME [OPTION...]: the files for one Offhand window, in $
   export D T BUBBLE_LOG="$D/bubble" OFFHAND_CLAUDE="$T/brain" OFFHAND_CODEX="$T/brain" OFFHAND_STATE="$D/state" OFFHAND_LISTEN_TEST=1
   export OFFHAND_INSTANT=${INSTANT:-0}   # here even "open the calculator" is a task for the AI; limits-test.sh tests the instant commands
   unset OFFHAND_BUBBLE OFFHAND_VOICE OFFHAND_BRAIN OFFHAND_MODEL
+  export OFFHAND_FIRST_LOOK=${OFFHAND_FIRST_LOOK:-1} OFFHAND_ASK=${OFFHAND_ASK:-less}   # these tests were made with these two. They are off for new users, see /look and /ask
   export OFFHAND_HANDS_FREE=${LISTENS:-0}   # otherwise every window here would begin to listen, see listens_part
   command=("$A/offhand" --dry-run --fake-screen "$A/lib/prompt.md" "${@[2,-1]}")
 }
