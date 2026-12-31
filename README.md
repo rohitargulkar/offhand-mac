@@ -19,8 +19,9 @@ You install and sign in to these yourself, with the company's own program. Offha
 
 You need macOS 26 or newer (on macOS 15, everything works except hands-free listening), and Apple's free Command Line Tools, which the installer gets for you. So far, Offhand has only been tried on macOS 27, on a Mac with an Apple chip.
 
-1. Open **Terminal**, type `zsh` and a space, and drag the file `install.sh` into the window.
-2. Press Return, and answer its questions.
+1. **[Download Offhand](https://github.com/rohitargulkar/offhand-mac/archive/refs/heads/main.zip)** and double-click the zip file to unpack it.
+2. Open **Terminal**, type `zsh` and a space, and drag the file `install.sh` from the unpacked folder into the window.
+3. Press Return, and answer its questions.
 
 It puts Offhand into `~/.local/share/offhand` and the command `offhand` into `~/.local/bin`, looks whether Claude or ChatGPT is ready, asks whether Offhand should listen from the start, and helps with the two permissions. It needs no password. macOS marks files that come from the internet or by AirDrop and may refuse to run them; the installer asks whether you trust where you got them, and only then takes that mark off its own copy. The same again with a newer version updates it, and keeps your settings. `offhand --uninstall` takes it off.
 
