@@ -715,7 +715,7 @@ start_afresh() {   # a long conversation: begin a new one that knows everything 
 }
 FRESH_WHY=""   # why the next conversation is a new one, if not because of its length
 # Hands-free mode is off at the start, unless you have said otherwise ($STATE/starts-listening; starts-quiet is the older way to say no). Only in a window that listens at all, and only in one at a time: two would both do what you say.
-starts_listening() { (( voice )) && [[ ${OFFHAND_HANDS_FREE:-$([[ -e $STATE/starts-listening && ! -e $STATE/starts-quiet ]] && print 1 || print 0)} != 0 ]] && print 1 || print 0; }
+starts_listening() { (( voice )) && [[ ! -e $STATE/starts-quiet && ${OFFHAND_HANDS_FREE:-$([[ -e $STATE/starts-listening ]] && print 1 || print 0)} != 0 ]] && print 1 || print 0; }
 asks_more() { [[ ${OFFHAND_ASK:-$([[ -e $STATE/asks-less ]] && print less || print more)} != less ]]; }   # see ruleAsks in lib/mac-mcp.js
 set_ask() {   # /ask [more|less]
   case ${(L)${1// /}} in

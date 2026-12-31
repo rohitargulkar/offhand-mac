@@ -14,6 +14,9 @@ hears "switch to ChatGPT" no; hears "new chat" no; hears "search for noise 4" no
 # The picture of the screen that goes along with a task: not when the task begins by opening something, and never an old one. A file stands for the screen.
 source "$F/lib/words.zsh"; RUN=$(mktemp -d "${TMPDIR:-/tmp}/offhand-look.XXXXXX") || exit 1; trap 'rm -rf -- "${RUN:?}"' EXIT; dry_run=1; print picture > "$RUN/screen"; OFFHAND_LOOK_FROM=$RUN/screen
 looks() { local got=no; first_look "$1"; [[ $LOOK == "$RUN/first-look.jpg" && -s $LOOK ]] && got=yes; [[ $got == $2 && ! -e $RUN/first-look.jpg.new ]] && print "ok    a picture with \"$1\": $2" || { print "FAIL  a picture with \"$1\": $got, not $2"; bad=1; }; }
+STATE=$RUN; looks "what does this say" no                                    # off at first
+: > "$STATE/looks-first"; looks "what does this say" yes; rm -f "$STATE/looks-first"   # after /look on
+OFFHAND_FIRST_LOOK=1
 looks "what does this say" yes; looks "click the blue button" yes; looks "go to canvas" no; looks "Okay, go to the library." no; looks "go to canvas.example.edu" no; looks "go to the second page and read it" yes; looks "open notes and write hi" no; looks "find me a hotel" no
 print old > "$RUN/first-look.jpg.new"; print old > "$RUN/first-look.jpg"; OFFHAND_LOOK_FROM=$RUN/none; looks "what does this say" no; [[ ! -e $RUN/first-look.jpg ]] && print "ok    if there is no picture this time, the last one isn't taken" || { print "FAIL  the last picture is still there"; bad=1; }
 # While you speak, the picture is taken already, and what is there when you pause is used: that saves 0.3 seconds
