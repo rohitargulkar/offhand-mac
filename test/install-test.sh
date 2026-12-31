@@ -101,7 +101,7 @@ pack_part() (
   $G revert --no-edit HEAD > /dev/null; print '# mail me: somebody@gmail.com' >> lib/words.zsh; $G commit -qam three; ./share/pack.sh "$D/out-folder" > "$D/out" 2>&1; check "nor with a mail address" 0 'shows "something private seems to be in: lib/words.zsh"'
 )
 
-parts=(fresh update accounts tools careful uninstall pack) expected=39
+parts=(fresh update accounts tools careful uninstall pack) expected=40
 (( $# )) && parts=("$@") expected=0
 for part in $parts; do { ${part}_part > "$T/$part.result" 2>&1; (( $? > 128 )) && print "FAIL  this part ended early" >> "$T/$part.result"; } & done; wait
 for part in $parts; do print "[$part]"; cat "$T/$part.result"; done
