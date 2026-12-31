@@ -10,7 +10,7 @@ shows() { grep -qF -- "$1" "$D/out"; }
 
 # The folder that somebody has unzipped: what share/pack.sh takes, from this folder as it is now
 UNZIPPED="$T/Downloads/Offhand"; mkdir -p "$UNZIPPED/docs"
-cp -Rp "$F"/{offhand,install.sh,uninstall.sh,lib,README.md,THIRD-PARTY.md,LICENSE} "$UNZIPPED/" && cp "$F"/docs/{interface.md,hand.svg} "$UNZIPPED/docs/" && print "1.0 (test)" > "$UNZIPPED/VERSION" || exit 1
+cp -Rp "$F"/{offhand,install.sh,uninstall.sh,lib,README.md,THIRD-PARTY.md,LICENSE} "$UNZIPPED/" && cp "$F"/docs/{interface.md,how-it-works.md,hand.svg} "$UNZIPPED/docs/" && print "1.0 (test)" > "$UNZIPPED/VERSION" || exit 1
 
 new_mac() {   # new_mac NAME CLAUDE GPT: an empty home folder, and an AI that is: yes, no (not signed in), old or missing
   D=$T/$1; mkdir -p "$D/home" "$D/bin"; export HOME=$D/home D; unset OFFHAND_STATE OFFHAND_BRAIN OFFHAND_MODEL ANTHROPIC_API_KEY OFFHAND_USE_API_KEY
@@ -36,6 +36,7 @@ app() { print -r -- "$HOME/.local/share/offhand"; }
 nothing_there() { [[ ! -e $(app) && ! -e $HOME/.local/bin/offhand && ! -e $HOME/.zprofile && ! -e $HOME/.offhand ]]; }
 
 fresh_part() (
+  check "what GitHub gives as a zip has all that the installer needs" 0 '[[ -s "$F/VERSION" && -f "$F/offhand" && -d "$F/lib" && -f "$F/uninstall.sh" && -s "$F/lib/careful.md" ]]'
   new_mac fresh yes missing; "$D/bin/get-tools"
   cp -Rp "$UNZIPPED" "$D/Offhand"; UNZIPPED=$D/Offhand; xattr -rw com.apple.quarantine "0081;0;Safari;" "$UNZIPPED"
   installs y n; check "files that macOS has marked as downloaded aren't installed if you don't trust them" 0 '(( code == 1 )) && nothing_there'

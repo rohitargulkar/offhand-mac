@@ -39,7 +39,7 @@ offhand (zsh launcher)
 
 **Which apps it may use.** All of them, unless you lock one: `/lock Robinhood` or `/lock robinhood.com` locks an app or a website, and so does saying "never touch Robinhood". The tools enforce that before every action, whatever the AI has read or been told. With `/apps ask on`, Offhand also asks before it uses an app for the first time.
 
-**In the background (an experiment, off at first).** After `/background on`, you can say "in the background, ...": Offhand then works in one window that may be behind the others, while you use another app. All checks count there as well. It waits only if you use the same app. Web pages open there without coming to the front. There is no dragging and no menu bar, and some apps ignore such clicks. macOS has no official way to do this, so an update can end it. In the source folder, `./test/background-live-test.sh` shows whether it works on your Mac.
+**In the background (an experiment, off at first).** After `/background on`, you can say "in the background, ...": Offhand then works in one window that may be behind the others, while you use another app. All checks count there as well. It waits only if you use the same app. Web pages open there without coming to the front. There is no dragging and no menu bar, and some apps ignore such clicks. macOS has no official way to do this, so an update can end it.
 
 **Pasting.** Text goes through your clipboard. Offhand notices when the app has taken it, and gives you your clipboard back right after that. If no app takes it, or if you copy something yourself at that moment, the AI hears that, and doesn't press Return. Right before a Return that sends, pays or runs something, Offhand looks once more whether it is still the same window and field.
 
@@ -116,7 +116,7 @@ python3 test/files-test.py  # finding, opening and moving files, in a throwaway 
 ./test/stress-test.sh       # many prompts in a row, stops at every moment, crashes (2 minutes)
 ```
 
-These use stand-ins, so they show nothing on the screen and don't move the mouse, press keys or use the microphone. The tests that start the listener first cut the real microphone, keyboard and shortcut calls out of their copy, and refuse to run if they can't. Watch the orange dot when you change that part. What only a person can check is in `docs/hand-tests.md` and `docs/hand-tests-new-version.md`. To see a real AI at work without letting it touch anything:
+These use stand-ins, so they show nothing on the screen and don't move the mouse, press keys or use the microphone. The tests that start the listener first cut the real microphone, keyboard and shortcut calls out of their copy, and refuse to run if they can't. Watch the orange dot when you change that part.
 
 ```bash
 osascript -l JavaScript test/make-fake-screen.js /tmp/fake.png

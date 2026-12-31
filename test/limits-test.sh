@@ -16,7 +16,7 @@ trap 'rm -rf "$T"' EXIT
 source "$F/test/refuse.zsh" && (( $+functions[refuse] )) || exit 2
 
 A="$T/a copy"
-mkdir -p "$A/lib" && cp -p "$F/offhand" "$A/" && cp -p "$F"/lib/{mac-mcp.js,printer.js,watcher.js,prompt.md,choice.zsh,{memory,apps,setups,asking,restart,words,commands,watching}.zsh} "$A/lib/" || exit 1
+mkdir -p "$A/lib" && cp -p "$F/offhand" "$A/" && cp -p "$F"/lib/{mac-mcp.js,printer.js,watcher.js,prompt.md,careful.md,choice.zsh,{memory,apps,setups,asking,restart,words,commands,watching}.zsh} "$A/lib/" || exit 1
 from="$F/test/voice-flow-test.sh"
 piece() { local s=$(sed -n "$1" "$from"); [[ -n $s ]] || refuse "voice-flow-test.sh has changed: $1"; print -r -- "$s"; }
 piece '/bubble.js" <<.EOF.$/,/^EOF$/p' | sed '1d;$d' > "$A/lib/bubble.js"
@@ -164,6 +164,14 @@ race_part() (   # both start at the same moment, 10 times: never both at once
     kill -INT $a $b 2>/dev/null; wait $a 2>/dev/null; wait $b 2>/dev/null; within 5 '! kill -0 $a 2>/dev/null && ! kill -0 $b 2>/dev/null'
   done
   check "two that start at the same moment: always exactly one works" 1 '(( ! both && ! none ))'
+)
+settings_part() (   # /ask and /look: what new users begin with, and how they change it
+  export OFFHAND_ASK=more; open_window settings
+  check "it is told to ask first" 3 'grep -q "This user wants to be asked first" "$D/state/AGENTS.md"'
+  types "/look on"; check "/look on" 3 '[[ -e $D/state/looks-first ]] && shows "goes to the AI together with each task"'; types "/look off"; check "/look off" 3 '[[ ! -e $D/state/looks-first ]]'
+  types "/ask"; check "/ask says how it is" 3 'shows "/ask less: what you ask for in plain words is enough"'
+  types "/ask less"; within 3 'shows "Type yes to allow it"'; check "/ask less changes nothing without your yes" 1 '[[ ! -e $D/state/asks-less ]]'; types "yes"; check "with it, it does" 3 '[[ -e $D/state/asks-less ]] && shows "now counts as your yes"'
+  types "/ask more"; check "/ask more takes it back" 3 '[[ ! -e $D/state/asks-less ]]'
 )
 fresh_part() (   # a long job goes on in a fresh conversation, with the AI's notes and all of your words
   export OFFHAND_FRESH_DURING=80000; open_window fresh
@@ -327,7 +335,7 @@ setups_part() (   # "set up for calc". The tools are in dry-run mode and only wr
   types "wait here"; within 6 'shows "Working on it."'; n=$(tasks); says "Set up for lab"; check "during a task it belongs to that task" 6 '(( $(tasks) == n + 1 )) && [[ $(last_task) == *"Set up for lab" ]]'
 )
 
-parts=(just_before limits afresh review instant facts spoken_yes one_at_a_time race fresh fresh_gpt voice_hint locks own_words ahead pausing setups offers) expected=210
+parts=(just_before limits afresh review instant facts spoken_yes one_at_a_time race fresh fresh_gpt voice_hint locks own_words ahead pausing setups offers settings) expected=210
 (( $# )) && parts=("$@") expected=0
 for part in $parts; do
   (( $+functions[${part}_part] )) || refuse "there is no part $part"

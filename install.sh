@@ -124,7 +124,8 @@ fi
 # ---------------------------------------------------------------- 4. how it starts
 step 4 "Your microphone"
 if (( ${MACOS%%.*} < 26 )); then rm -f "$STATE/starts-quiet" "$STATE/starts-listening"; : > "$STATE/starts-quiet"; say "  Hands-free listening needs macOS 26 or newer. You can type, or hold Cmd + Right Shift and talk."
-elif [[ -n $old ]]; then ok "It stays as you have set it."
+elif [[ -n $old ]]; then [[ -e $STATE/starts-quiet || -e $STATE/starts-listening ]] || : > "$STATE/starts-listening"   # older versions listened unless you had said no
+  ok "It stays as you have set it."
 else
   say "  Offhand can listen all the time while its window is open. Your Mac turns speech into text by itself; only the text goes to the AI."
   say "  But whatever is said in the room can be taken for a task."

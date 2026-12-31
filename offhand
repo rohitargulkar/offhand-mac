@@ -303,7 +303,7 @@ claude_setup() {   # claude_setup RESUME: sets CLAUDE_ARGS and TOOLS_JSON, for t
   TOOLS_JSON="{\"mcpServers\":{\"mac\":{\"type\":\"stdio\",\"command\":\"/usr/bin/osascript\",\"args\":$(server_args_json),\"env\":$(env_json 1280 800)}}}"
   CLAUDE_ARGS=(
     --print
-    --system-prompt "$(<"$LIB/prompt.md")"
+    --system-prompt "$(instructions)"
     --mcp-config "$RUN/mcp.json" --strict-mcp-config
     --tools ""
     --allowedTools "mcp__mac"
@@ -717,10 +717,13 @@ FRESH_WHY=""   # why the next conversation is a new one, if not because of its l
 # Hands-free mode is off at the start, unless you have said otherwise ($STATE/starts-listening; starts-quiet is the older way to say no). Only in a window that listens at all, and only in one at a time: two would both do what you say.
 starts_listening() { (( voice )) && [[ ! -e $STATE/starts-quiet && ${OFFHAND_HANDS_FREE:-$([[ -e $STATE/starts-listening ]] && print 1 || print 0)} != 0 ]] && print 1 || print 0; }
 asks_more() { [[ ${OFFHAND_ASK:-$([[ -e $STATE/asks-less ]] && print less || print more)} != less ]]; }   # see ruleAsks in lib/mac-mcp.js
+instructions() { cat "$LIB/prompt.md"; asks_more && cat "$LIB/careful.md"; return 0; }   # what the AI is told
 set_ask() {   # /ask [more|less]
   case ${(L)${1// /}} in
-    less) : > "$STATE/asks-less"; say "What you ask for in plain words now counts as your yes: \"delete this note\" deletes it. /ask more takes that back." ;;
-    more) rm -f "$STATE/asks-less"; say "Offhand now asks each time before it sends, deletes, installs or changes something that is hard to undo, even if you have asked for it." ;;
+    less) asks_more || { say "It is so already."; return 0; }
+      confirm "Then what you ask for in plain words is enough, also for sending and deleting." || return 1   # typed by you, and not by the AI into this window
+      : > "$STATE/asks-less"; instructions > "$STATE/AGENTS.md"; say "What you ask for in plain words now counts as your yes: \"delete this note\" deletes it. /ask more takes that back." ;;
+    more) rm -f "$STATE/asks-less"; instructions > "$STATE/AGENTS.md"; say "Offhand now asks each time before it sends, deletes, installs or changes something that is hard to undo, even if you have asked for it." ;;
     *) if asks_more; then say "Offhand asks before it sends, deletes, installs or changes something that is hard to undo. /ask less: what you ask for in plain words is enough."
        else say "What you ask for in plain words counts as your yes. /ask more: Offhand asks each time."; fi ;;
   esac
@@ -1605,8 +1608,8 @@ repl() {
       /voice|/talk) open_listener; continue ;;
       /hands-free|/handsfree) toggle_hands_free; continue ;;
       /hands-free*start*|/handsfree*start*) (( SPOKEN )) || listen_at_start "$word"; continue ;;
-      /ask|/ask\ *) (( SPOKEN )) || set_ask "${line#*[aA]sk}"; continue ;;
-      /look|/look\ *) (( SPOKEN )) || set_look "${line#*[lL]ook}"; continue ;;
+      /ask*) (( SPOKEN )) || set_ask "${line#*[aA]sk}"; continue ;;
+      /look*) (( SPOKEN )) || set_look "${line#*[lL]ook}"; continue ;;
       /pause*) set_pause "${word#/pause}"; continue ;;
       /speak*) (( SPOKEN )) || set_speaks "${word#/speak}"; continue ;;
       /watch*) set_watch "${word#/watch}"; continue ;;
@@ -1814,7 +1817,7 @@ main() {
   [[ $STATE == $HOME/.offhand ]] && { from_freefall || exit 1; }
   mkdir -p "$STATE" || exit 1
   come_back
-  cp "$LIB/prompt.md" "$STATE/AGENTS.md"   # Codex reads its instructions from here
+  instructions > "$STATE/AGENTS.md"   # Codex reads its instructions from here
   RUN=$(mktemp -d "$STATE/run.XXXXXX") || exit 1
   OWN_APP=$(own_app)
   clean_up_after_crashes

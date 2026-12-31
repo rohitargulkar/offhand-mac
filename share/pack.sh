@@ -8,13 +8,13 @@ cd "$F" || exit 1
 [[ -z $($GIT status --porcelain) ]] || stop "there are changes that aren't committed yet."
 version="$($GIT log -1 --format=%cd --date=format:%Y.%m.%d) ($($GIT rev-parse --short HEAD))"; name="Offhand-${version%% *}"
 W=$(mktemp -d "${TMPDIR:-/tmp}/offhand-pack.XXXXXX") || exit 1; trap 'rm -rf -- "${W:?}"' EXIT; P=$W/Offhand; mkdir "$P" || exit 1
-wanted=(offhand install.sh uninstall.sh lib README.md THIRD-PARTY.md docs/interface.md docs/hand.svg); [[ -f LICENSE ]] && wanted+=(LICENSE)
+wanted=(offhand install.sh uninstall.sh lib README.md THIRD-PARTY.md docs/interface.md docs/how-it-works.md docs/hand.svg); [[ -f LICENSE ]] && wanted+=(LICENSE)
 $GIT archive HEAD $wanted "share/START HERE.txt" | /usr/bin/tar -x -C "$P" || stop "the files couldn't be copied."
 mv "$P/share/START HERE.txt" "$P/" && rmdir "$P/share" || stop "START HERE.txt is missing."
 print -r -- "$version" > "$P/VERSION"
 # Names, mail addresses, paths and keys of whoever makes this file have no business in it.
 me=("${USER}" "${HOME}" ${(f)"$($GIT log --format='%an%n%ae' | sort -u)"}); me+=(${(s: :)${(j: :)${me:#*@*}}}); me=(${(u)${(M)me:#????*}})
-for w in $me; do found=$(grep -rIil -F -- "$w" "$P" | head -5); [[ -z $found ]] || stop "\"$w\" is in: ${found//$P\//}"; done
+for w in $me; do found=$(grep -rIi -F -- "$w" "$P" | grep -vi "github\.com/$w/" | cut -d: -f1 | sort -u | head -5); [[ -z $found ]] || stop "\"$w\" is in: ${found//$P\//}"; done
 found=$(grep -rIE -l -- '/Users/[a-z]|sk-(ant|proj)-[A-Za-z0-9_-]{8}|gh[pousr]_[A-Za-z0-9]{20}|-----BEGIN [A-Z ]*PRIVATE KEY|[A-Za-z0-9._%+-]+@(gmail|icloud|outlook|yahoo|hotmail|[a-z.]*\.edu)' "$P" | head -5); [[ -z $found ]] || stop "something private seems to be in: ${found//$P\//}"
 for f in "$P"/{offhand,install.sh,uninstall.sh} "$P"/lib/*.zsh; do /bin/zsh -n "$f" 2>/dev/null || stop "${f:t} has an error."; done
 mkdir -p "$TO" || exit 1; zip=$TO/$name.zip

@@ -43,8 +43,8 @@ WHAT YOU SHOULD KNOW
 
 - It sees everything on your main screen while it works, and can read the words of a window, also what is scrolled out of
   sight (never passwords). Those pictures and words go to Anthropic (Claude) or OpenAI (ChatGPT), under the rules of your own account. If your account comes from a school or a company, their rules count.
-- It clicks and types for real, and an AI makes mistakes. It asks before many risky steps, such as buying or deleting, but it
-  can't notice all of them. Don't let it work alone where money, passwords or other people's data are.
+- It clicks and types for real, and an AI makes mistakes. It asks before it sends, deletes, installs or buys something, but it
+  can't notice all of it. Don't let it work alone where money, passwords or other people's data are.
 - Text on a website or in a mail could try to trick the AI into something. Watch what it does.
 - With hands-free listening on, what is said in the room can be taken for a task. It leaves most of that out, but not all.
   Type /listen name and it only reacts to sentences that begin with "Offhand".
