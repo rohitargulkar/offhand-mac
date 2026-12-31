@@ -1,4 +1,4 @@
-# The tests on a real Mac. They use stand-ins for the AI, the mouse, the keyboard and the microphone.
+# The tests on a real Mac. They use stand-ins for the AI, the mouse, the keyboard and the microphone. Not here: voice-flow-test, which needs the speech recognition that GitHub's Macs don't have
 name: tests
 on:
   push:
@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [mcp-smoke, install-test, commands-test, voice-flow-test, limits-test, models-test, memory-test]
+        test: [mcp-smoke, install-test, commands-test, limits-test, models-test, memory-test]
     steps:
       - uses: actions/checkout@v4
       - name: Can zsh read every file?
